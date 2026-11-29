@@ -105,7 +105,7 @@ const next2=next1.map(a=>p2moves.map((m,j)=>a.includes(m)?j:-1).filter(j=>j>=0))
 const in2=new Uint8Array(18);for(const m of p2moves)in2[m]=1;
 
 // Each view gets an exact node allowance, independent of machine timing.
-function search(cube,bound,budget,first=false) {
+function search(cube,bound,budget,first=false,phase2cap=12) {
  const path=new Uint8Array(32),answers=[];
  let best=bound+1,spent=0,stop=false;
  const t0=oriRank(cube.co,7,3),f0=oriRank(cube.eo,11,2),s0=slice.index[choice(cube.ep,false)];
@@ -126,7 +126,7 @@ function search(cube,bound,budget,first=false) {
   for(let i=0;i<depth;i++) c=multiply(c,moves[path[i]]);
   const cp=rank(c.cp),ep=rank(c.ep,8),mp=rank(c.ep.slice(8),4,8);
   const lo=Math.max(cs[cp*24+mp],es[ep*24+mp],eb[ep*70+cpcomb[cp]]);
-  for(let d=lo;d<=Math.min(12,best-depth-1);d++) {
+  for(let d=lo;d<=Math.min(phase2cap,best-depth-1);d++) {
    if(phase2(cp,ep,mp,d,depth,last)) {
     best=depth+d;answers.unshift(Array.from(path.subarray(0,best)));
     if(first)stop=true;
@@ -158,6 +158,12 @@ export function solve(cube) {
  // First acquire a verified fallback; later searches strictly lower its bound.
  const initial=search(cube,22,10000000,true);
  for(const a of initial.answers){answers.push(a);best=Math.min(best,a.length);}
+ // A difficult cube may miss the short initial bound. The two subgroup
+ // diameters are 12 and 18, so allow the longer two-phase decomposition.
+ if(!answers.length) {
+  const fallback=search(cube,30,2000000,true,18);
+  for(const a of fallback.answers){answers.push(a);best=Math.min(best,a.length);}
+ }
  for(let inv=0;inv<2;inv++) {
   c=inv?inverse(cube):cube;
   for(let axis=0;axis<3;axis++) {
