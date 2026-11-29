@@ -1,5 +1,26 @@
 # Practice validation
 
+## Deterministic search iteration
+
+The first retained search improvement scores **744,651** (up **34,686** from
+709,965), with mean **17.9** moves. Moves in instance order:
+`16, 17, 16, 20, 17, 19, 19, 19, 18, 19`.
+Two complete executions took **34.674 s** and **34.947 s**. The authoritative
+kit scorer passed all ten on both runs, and `diff -r` found byte-identical
+output. Concatenated solution SHA-256:
+`eb5ed3b800c296332a60aea9aed8d7362fb7c08a6bdccfb3186f98361bde84e4`.
+
+Profiling found that phase one consumes over 99% of improvement-search nodes.
+The change adds a U/D-axis conjugate twist/flip bound, safely skips other powers
+of a face on a two-step pruning deficit, and rejects children before recursion.
+Each view has a fixed 3,000,000-node ordinary search and two fixed 500,000-node
+premove probes, with a deterministic early stop at 17 moves. Solutions are
+simplified across the premove boundary and independently replayed before output.
+The tests additionally check the new symmetry and its coordinate projection
+against 100 generated states and all 18 moves. All tests passed.
+
+## Original baseline record
+
 The kit's own scorer verified all ten solutions, with every instance improving
 on the house baseline. No reference keys or practice answers are shipped in
 the entry. Practice facelets were supplied only as input to the general solver.

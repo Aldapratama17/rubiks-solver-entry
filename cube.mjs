@@ -70,6 +70,13 @@ for(const group of [...cf,...ef]) {
  for(const k of group) sticker[k]=[pos,k/9|0];
 }
 const rotateSticker=sticker.map(([p,f])=>sticker.findIndex(([q,g])=>g===colourMap[f]&&q[0]===p[2]&&q[1]===p[0]&&q[2]===p[1]));
+const yColour=[0,5,1,3,2,4];
+const ySticker=sticker.map(([p,f])=>sticker.findIndex(([q,g])=>g===yColour[f]&&q[0]===p[2]&&q[1]===p[1]&&q[2]===-p[0]));
+export function rotateY(c) {
+ const s=facelets(c),a=Array(54);
+ for(let i=0;i<54;i++)a[ySticker[i]]=faces[yColour[faces.indexOf(s[i])]];
+ return parseCube(a.join(''));
+}
 export function rotate(c) {
  const s=facelets(c),a=Array(54);
  for(let i=0;i<54;i++) a[rotateSticker[i]]=faces[colourMap[faces.indexOf(s[i])]];

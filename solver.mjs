@@ -1,4 +1,4 @@
-import { moves, multiply, inverse, rotate, unrotateMoves } from './cube.mjs';
+import { moves, multiply, inverse, rotate, rotateY, identity, unrotateMoves } from './cube.mjs';
 
 // Raw coordinates: 3^7 corner twist, 2^11 edge flip, C(12,4) slice.
 // Phase two: 8! corners, 8! U/D edges, 4! slice edges and C(8,4)
@@ -37,6 +37,7 @@ const slice=combinations(12,0xf00),comb=combinations(8,0x0f);
 function choice(a,lower) {let m=0;for(let i=0;i<a.length;i++)if(lower?a[i]<4:a[i]>=8)m|=1<<i;return m;}
 let tm,fm,sm,cm,em,mm,bm,cpcomb;
 let ts,fs,tf,cs,es,eb;
+let ty,fy,sy;
 function orientationTable(n,base,corners) {
  const size=base**(n-1),tab=new Uint16Array(size*18);
  for(let r=0;r<size;r++) {
@@ -97,7 +98,18 @@ export function initTables() {
  tf=pruning(tm,2187,fm,2048,18);
  cs=pruning(cm,40320,mm,24,10);es=pruning(em,40320,mm,24,10);
  eb=pruning(em,40320,bm,70,10);
+ // U/D-axis conjugation changes flip conventions according to slice choice.
+ // Its twist/flip projection is an additional admissible phase-one bound.
+ ty=new Uint16Array(2187);fy=new Uint16Array(2048);sy=new Uint16Array(495);
+ for(let i=0;i<2187;i++){const c=identity();c.co=ori(i,8,3);ty[i]=oriRank(rotateY(c).co,7,3);}
+ for(let i=0;i<2048;i++){const c=identity();c.eo=ori(i,12,2);fy[i]=oriRank(rotateY(c).eo,11,2);}
+ for(let i=0;i<495;i++){
+  const c=identity();let a=0,b=8;
+  c.ep=c.ep.map((_,p)=>slice.masks[i]&(1<<p)?b++:a++);
+  sy[i]=oriRank(rotateY(c).eo,11,2);
+ }
 }
+export function tableData(){initTables();return {ts,fs,tf,cs,es,eb};}
 const next1=Array.from({length:7},(_,last)=>Array.from({length:18},(_,i)=>i).filter(m=>{
  const f=m/3|0;return f!==last && !(f%3===last%3&&f<last);
 }));
@@ -107,7 +119,7 @@ const in2=new Uint8Array(18);for(const m of p2moves)in2[m]=1;
 // Each view gets an exact node allowance, independent of machine timing.
 function search(cube,bound,budget,first=false,phase2cap=12) {
  const path=new Uint8Array(32),answers=[];
- let best=bound+1,spent=0,stop=false;
+ let best=bound+1,spent=0,spent1=0,probes=0,stop=false;
  const t0=oriRank(cube.co,7,3),f0=oriRank(cube.eo,11,2),s0=slice.index[choice(cube.ep,false)];
  function phase2(cp,ep,mp,left,depth,last) {
   if(++spent>budget){stop=true;return false;}
@@ -122,6 +134,7 @@ function search(cube,bound,budget,first=false,phase2cap=12) {
   return false;
  }
  function start2(depth,last) {
+  probes++;
   let c=cube;
   for(let i=0;i<depth;i++) c=multiply(c,moves[path[i]]);
   const cp=rank(c.cp),ep=rank(c.ep,8),mp=rank(c.ep.slice(8),4,8);
@@ -136,27 +149,41 @@ function search(cube,bound,budget,first=false,phase2cap=12) {
   }
  }
  function phase1(t,f,s,left,depth,last) {
-  if(++spent>budget){stop=true;return;}
-  if(ts[t*495+s]>left||fs[f*495+s]>left||tf[t*2048+f]>left)return;
   if(left===0){if(t===0&&f===0&&s===0&&(depth===0||!in2[path[depth-1]]))start2(depth,last);return;}
   // Already in phase two: avoid redundant phase-one suffixes of one/two moves.
   if(t===0&&f===0&&s===0&&left<5)return;
-  const list=next1[last],tx=t*18,fx=f*18,sx=s*18;
+  const list=next1[last],tx=t*18,fx=f*18,sx=s*18,remaining=left-1;
   for(let k=0;k<list.length;k++) {
-   const m=list[k];path[depth]=m;
-   phase1(tm[tx+m],fm[fx+m],sm[sx+m],left-1,depth+1,m/3|0);
+   spent1++;if(++spent>budget){stop=true;return;}
+   const m=list[k],sn=sm[sx+m],tn=tm[tx+m];
+   // Reject children before making a recursive call. Other powers of the
+   // same face are one move away, so a two-step deficit rejects them too.
+   let h=ts[tn*495+sn];
+   if(h>remaining){if(h>left)k+=2-m%3;continue;}
+   const fn=fm[fx+m];h=fs[fn*495+sn];
+   if(h>remaining){if(h>left)k+=2-m%3;continue;}
+   h=tf[tn*2048+fn];
+   if(h>remaining){if(h>left)k+=2-m%3;continue;}
+   h=tf[ty[tn]*2048+(fy[fn]^sy[sn])];
+   if(h>remaining){if(h>left)k+=2-m%3;continue;}
+   path[depth]=m;
+   phase1(tn,fn,sn,remaining,depth+1,m/3|0);
    if(stop)return;
   }
  }
- for(let d=Math.max(ts[t0*495+s0],fs[f0*495+s0],tf[t0*2048+f0]);d<=12&&d<best&&!stop;d++)phase1(t0,f0,s0,d,0,6);
- return {answers,spent};
+ for(let d=Math.max(ts[t0*495+s0],fs[f0*495+s0],tf[t0*2048+f0],tf[ty[t0]*2048+(fy[f0]^sy[s0])]);d<best&&!stop;d++) {
+  spent1++;if(++spent>budget)break;
+  phase1(t0,f0,s0,d,0,6);
+ }
+ return {answers,spent,spent1,probes};
 }
-export function solve(cube) {
+export function solve(cube,report) {
  initTables();
  const answers=[];
  let best=23,c=cube;
  // First acquire a verified fallback; later searches strictly lower its bound.
  const initial=search(cube,22,10000000,true);
+ if(report)report('initial',initial);
  for(const a of initial.answers){answers.push(a);best=Math.min(best,a.length);}
  // A difficult cube may miss the short initial bound. The two subgroup
  // diameters are 12 and 18, so allow the longer two-phase decomposition.
@@ -164,13 +191,37 @@ export function solve(cube) {
   const fallback=search(cube,30,2000000,true,18);
   for(const a of fallback.answers){answers.push(a);best=Math.min(best,a.length);}
  }
- for(let inv=0;inv<2;inv++) {
+ views: for(let inv=0;inv<2;inv++) {
   c=inv?inverse(cube):cube;
   for(let axis=0;axis<3;axis++) {
+   if(best<=17)break views;
    const result=search(c,best-1,3000000);
+   if(report)report(`${inv}/${axis}`,result);
    for(const a of result.answers){answers.push(unrotateMoves(a,axis,inv));best=Math.min(best,a.length);}
+   if(best<=17)break views;
+   for(const pre of [3,6]) {
+    const extra=search(multiply(moves[pre],c),best-1,500000);
+    if(report)report(`${inv}/${axis}/pre${pre}`,extra);
+    for(const a of extra.answers) {
+     const seq=unrotateMoves(reduceMoves([...a,pre]),axis,inv);
+     if(seq.length<best){answers.push(seq);best=seq.length;}
+    }
+    if(best<=17)break views;
+   }
    c=rotate(c);
   }
  }
  return answers.sort((a,b)=>a.length-b.length);
+}
+function reduceMoves(a) {
+ const out=[];
+ for(const m of a) {
+  const face=m/3|0;let i=out.length-1;
+  while(i>=0&&(out[i]/3|0)!==face&&(out[i]/3|0)%3===face%3)i--;
+  if(i>=0&&(out[i]/3|0)===face) {
+   const power=(out[i]%3+m%3+2)%4;
+   if(power)out[i]=face*3+power-1;else out.splice(i,1);
+  }else out.push(m);
+ }
+ return out;
 }

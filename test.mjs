@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { identity, moves, multiply, inverse, facelets, parseCube, rotate,
-  unrotateMoves, faceletMoves, verify } from './cube.mjs';
+  unrotateMoves, faceletMoves, verify, rotateY } from './cube.mjs';
 import { solve, initTables } from './solver.mjs';
 
 const solved=facelets(identity());
@@ -20,6 +20,18 @@ for(let sample=0;sample<100;sample++) {
  assert.deepEqual(parseCube(s),c);
  assert.equal(facelets(multiply(c,inverse(c))),solved);
  assert.equal(facelets(rotate(rotate(rotate(c)))),s);
+ assert.equal(facelets(rotateY(rotateY(rotateY(rotateY(c))))),s);
+ // The extra pruning lookup must depend only on twist, flip and slice,
+ // never on the permutations discarded by those coordinates.
+ const projected=identity();let ud=0,sl=8;
+ projected.co=c.co.slice();projected.eo=c.eo.slice();
+ projected.ep=c.ep.map(e=>e>=8?sl++:ud++);
+ assert.deepEqual(rotateY(projected).co,rotateY(c).co);
+ assert.deepEqual(rotateY(projected).eo,rotateY(c).eo);
+ for(let m=0;m<18;m++) {
+  const ym=[0,5,1,3,2,4][m/3|0]*3+m%3;
+  assert.equal(facelets(rotateY(multiply(c,moves[m]))),facelets(multiply(rotateY(c),moves[ym])));
+ }
  assert(verify(s,invertMoves(seq)));
  for(let axis=0,r=c;axis<3;axis++,r=rotate(r)) {
   for(let m=0;m<18;m++) {
