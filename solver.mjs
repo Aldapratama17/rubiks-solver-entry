@@ -71,8 +71,7 @@ function permTable(n,corners,offset=0) {
  }
  return tab;
 }
-// Breadth-first distances on products. Runtime storage is below 50 MB;
-// snapshot storage is just the generator code, so no committed tables needed.
+// Breadth-first distances on coordinate products. Runtime tables use <50 MB.
 function pruning(a,na,b,nb,nmoves) {
  const len=na*nb,dist=new Uint8Array(len).fill(255),queue=new Uint32Array(len);
  let head=0,tail=1;dist[0]=0;
@@ -109,7 +108,6 @@ export function initTables() {
   sy[i]=oriRank(rotateY(c).eo,11,2);
  }
 }
-export function tableData(){initTables();return {ts,fs,tf,cs,es,eb};}
 const next1=Array.from({length:7},(_,last)=>Array.from({length:18},(_,i)=>i).filter(m=>{
  const f=m/3|0;return f!==last && !(f%3===last%3&&f<last);
 }));
@@ -119,9 +117,14 @@ const in2=new Uint8Array(18);for(const m of p2moves)in2[m]=1;
 // Each view gets an exact node allowance, independent of machine timing.
 function search(cube,bound,budget,first=false,phase2cap=12) {
  const path=new Uint8Array(32),answers=[];
- let best=bound+1,spent=0,spent1=0,probes=0,stop=false;
+ let best=bound+1,spent=0,spent2=0,probes=0,stop=false,cacheDepth=0;
+ const corners=Array.from({length:32},()=>new Uint8Array(8));
+ const edges=Array.from({length:32},()=>new Uint8Array(12));
+ const cachedMoves=new Int8Array(32).fill(-1);
+ corners[0].set(cube.cp);edges[0].set(cube.ep);
  const t0=oriRank(cube.co,7,3),f0=oriRank(cube.eo,11,2),s0=slice.index[choice(cube.ep,false)];
  function phase2(cp,ep,mp,left,depth,last) {
+  spent2++;
   if(++spent>budget){stop=true;return false;}
   if(cs[cp*24+mp]>left||es[ep*24+mp]>left||eb[ep*70+cpcomb[cp]]>left)return false;
   if(left===0)return cp===0&&ep===0&&mp===0;
@@ -135,9 +138,20 @@ function search(cube,bound,budget,first=false,phase2cap=12) {
  }
  function start2(depth,last) {
   probes++;
-  let c=cube;
-  for(let i=0;i<depth;i++) c=multiply(c,moves[path[i]]);
-  const cp=rank(c.cp),ep=rank(c.ep,8),mp=rank(c.ep.slice(8),4,8);
+  // Adjacent probes share most of their prefix. Only their permutations are
+  // needed in phase two; orientation has already been proved solved.
+  let dirty=false;
+  for(let i=0;i<depth;i++) {
+   if(i>=cacheDepth||cachedMoves[i]!==path[i])dirty=true;
+   if(dirty) {
+    const m=moves[path[i]];
+    for(let k=0;k<8;k++)corners[i+1][k]=corners[i][m.cp[k]];
+    for(let k=0;k<12;k++)edges[i+1][k]=edges[i][m.ep[k]];
+    cachedMoves[i]=path[i];
+   }
+  }
+  cacheDepth=depth;
+  const cp=rank(corners[depth]),ep=rank(edges[depth],8),mp=rank(edges[depth].subarray(8),4,8);
   const lo=Math.max(cs[cp*24+mp],es[ep*24+mp],eb[ep*70+cpcomb[cp]]);
   for(let d=lo;d<=Math.min(phase2cap,best-depth-1);d++) {
    if(phase2(cp,ep,mp,d,depth,last)) {
@@ -154,7 +168,7 @@ function search(cube,bound,budget,first=false,phase2cap=12) {
   if(t===0&&f===0&&s===0&&left<5)return;
   const list=next1[last],tx=t*18,fx=f*18,sx=s*18,remaining=left-1;
   for(let k=0;k<list.length;k++) {
-   spent1++;if(++spent>budget){stop=true;return;}
+   if(++spent>budget){stop=true;return;}
    const m=list[k],sn=sm[sx+m],tn=tm[tx+m];
    // Reject children before making a recursive call. Other powers of the
    // same face are one move away, so a two-step deficit rejects them too.
@@ -172,10 +186,10 @@ function search(cube,bound,budget,first=false,phase2cap=12) {
   }
  }
  for(let d=Math.max(ts[t0*495+s0],fs[f0*495+s0],tf[t0*2048+f0],tf[ty[t0]*2048+(fy[f0]^sy[s0])]);d<best&&!stop;d++) {
-  spent1++;if(++spent>budget)break;
+  if(++spent>budget)break;
   phase1(t0,f0,s0,d,0,6);
  }
- return {answers,spent,spent1,probes};
+ return {answers,spent,spent1:spent-spent2,probes};
 }
 export function solve(cube,report) {
  initTables();

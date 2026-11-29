@@ -4,8 +4,11 @@
 
 # rubiks-cube-solver entry
 
-Deterministic two-phase Rubik's Cube solver (Node 22, zero deps): 709,965
-practice points vs the house baseline's 564,967; all ten instances improved
-(mean ~18.6 moves). Compressed pruning tables, 23 KB repo.
+Deterministic two-phase Rubik's Cube solver (Node 22, zero deps): **744,651**
+practice points vs the previous entry's 709,965 and the house baseline's 564,967.
+Mean **17.9 moves**; every solution is independently verified before output.
+Small repository with runtime-generated pruning tables and fixed node budgets.
 
-Run: `mkdir -p out && MAKEFUN_INPUT_DIR=<kit>/practice/input MAKEFUN_OUTPUT_DIR=out node main.ts`
+Run `node main.ts` with the instance directories mounted at `/input` and a
+writable `/output`, as specified by the kit. See `RESULTS.md` for the per-cube
+comparison, two-run timing and deterministic-output verification.

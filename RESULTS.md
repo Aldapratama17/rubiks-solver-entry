@@ -1,23 +1,63 @@
 # Practice validation
 
-## Deterministic search iteration
+## Current result
 
-The first retained search improvement scores **744,651** (up **34,686** from
-709,965), with mean **17.9** moves. Moves in instance order:
-`16, 17, 16, 20, 17, 19, 19, 19, 18, 19`.
-Two complete executions took **34.674 s** and **34.947 s**. The authoritative
-kit scorer passed all ten on both runs, and `diff -r` found byte-identical
-output. Concatenated solution SHA-256:
-`eb5ed3b800c296332a60aea9aed8d7362fb7c08a6bdccfb3186f98361bde84e4`.
+Official practice score: **744,651**, up **34,686** from **709,965**.
+Mean solution length: **17.9**, down **0.7** from **18.6** (seven moves saved).
+The 740,000-point target is exceeded; the full one-move mean reduction was not
+reached. No instance regressed.
+
+| Instance | Par | Old moves | New moves | Old points | New points |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| i001 | 14 | 16 | 16 | 812.500 | 812.500 |
+| i002 | 15 | 17 | 17 | 822.837 | 822.837 |
+| i003 | 14 | 19 | 16 | 634.349 | 812.500 |
+| i004 | 14 | 20 | 20 | 592.000 | 592.000 |
+| i005 | 16 | 17 | 17 | 908.651 | 908.651 |
+| i006 | 14 | 19 | 19 | 634.349 | 634.349 |
+| i007 | 14 | 19 | 19 | 634.349 | 634.349 |
+| i008 | 15 | 19 | 19 | 698.615 | 698.615 |
+| i009 | 16 | 20 | 18 | 712.000 | 832.099 |
+| i010 | 15 | 20 | 19 | 650.000 | 698.615 |
+
+Two final complete executions, including startup, took **32.268 s** and
+**33.001 s**, timed by an external parent process on Node v22.22.2. Both runs
+passed the kit's authoritative scorer on all ten cubes; `diff -r` confirmed
+byte-identical solution files. Their concatenated SHA-256 in instance order:
+
+```
+eb5ed3b800c296332a60aea9aed8d7362fb7c08a6bdccfb3186f98361bde84e4
+```
+
+Every selected solution is replayed with the independent facelet permutations
+inside `main.ts` before writing. The development tests passed against the kit's
+move implementation on 100 generated states and all 18 moves, including the new
+symmetry, its permutation-independent coordinate projection, inverse searches,
+and solved, single-turn, subgroup and six-face solver inputs. The profiling
+harness also replayed every returned candidate, not only the selected answer.
+
+## Retained changes and budgets
 
 Profiling found that phase one consumes over 99% of improvement-search nodes.
-The change adds a U/D-axis conjugate twist/flip bound, safely skips other powers
-of a face on a two-step pruning deficit, and rejects children before recursion.
-Each view has a fixed 3,000,000-node ordinary search and two fixed 500,000-node
-premove probes, with a deterministic early stop at 17 moves. Solutions are
-simplified across the premove boundary and independently replayed before output.
-The tests additionally check the new symmetry and its coordinate projection
-against 100 generated states and all 18 moves. All tests passed.
+Commit `cdaab20` adds a U/D-axis conjugate twist/flip bound, safely skips other
+powers of a face on a two-step pruning deficit, and rejects children before
+recursion. It scored 744,651 in **34.674 s / 34.947 s**, with identical outputs.
+The subsequent prefix-permutation cache preserves those outputs and node counts
+while avoiding repeated cubie reconstruction at phase-two probes.
+
+Each of six views has a fixed **3,000,000-node** ordinary search and two fixed
+**500,000-node** premove probes. There is a deterministic early stop at 17 moves.
+The initial fallback searches retain their fixed 10,000,000 / 2,000,000 allowances;
+the maximum per cube is 36,000,020 counted visits, including budget-exit visits.
+The entry reads no clock and uses no wall-based cutoffs. All pruning and move
+tables are generated at startup; measured startup was **5.865 s** during retained
+search profiling, below the eight-second target. No binary tables are shipped.
+
+Larger ordinary/premove budgets, reversed traversal, extra single- and two-turn
+premoves, and a hashed near-subgroup table did not improve the retained score
+and were removed. A compressed twist/flip table reduced startup but required
+almost 1 MB of encoded source without improving solutions; it was also removed.
+All changes and commits remain local; no submission or push was made.
 
 ## Original baseline record
 
