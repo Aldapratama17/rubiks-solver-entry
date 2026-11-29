@@ -39,6 +39,14 @@ and solved, single-turn and subgroup inputs. All passed. The kit's pre-submit
 check passed the size, MIT license and root entrypoint checks; its schedule
 check reported that the competition was not yet open. No submission was made.
 
+The kit's complete `grade-local --driver docker` run also finished successfully
+on implementation commit `ff81c563f8b4b21f22b2d63fe457945eff3fb865`: all ten
+instances passed, the score was 709,965, and the L1 regrade reproduced the result
+byte for byte. That snapshot contained 23,236 bytes including file paths;
+the grader counted 22,164 bytes after its unchanged-starter exemption. This
+paragraph is a later documentation-only change. The grader's result digest was
+`53a70ca8ddfb45bbbb83582b9d0e8bed09ec87a9c19b71476cf5264efb2d0c72`.
+
 To reproduce the score after running `node main.ts` with the practice input
 mounted at `/input`:
 
