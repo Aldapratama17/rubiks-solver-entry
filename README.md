@@ -1,6 +1,6 @@
 [![dev score](https://make.fun/badge/rubiks-cube-solver-01-run-20261129.svg)](https://make.fun/c/rubiks-cube-solver-01-run-20261129)
-[![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/Aldapratama17/rubiks-solver-entry/rank.svg)](https://make.fun/c/rubiks-cube-solver-01-run-20261129)
-[![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/Aldapratama17/rubiks-solver-entry/reward.svg)](https://make.fun/c/rubiks-cube-solver-01-run-20261129)
+[![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/Aldapratama17/rubiks-solver-entry2/rank.svg)](https://make.fun/c/rubiks-cube-solver-01-run-20261129)
+[![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/Aldapratama17/rubiks-solver-entry2/reward.svg)](https://make.fun/c/rubiks-cube-solver-01-run-20261129)
 
 # rubiks-cube-solver entry
 
